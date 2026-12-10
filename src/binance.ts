@@ -1,5 +1,8 @@
 export type Candle = { o: number; h: number; l: number; c: number; v: number }
-export type Ticker = { symbol: string; last: number; changePct: number }
+export type Ticker = {
+  symbol: string; last: number; changePct: number
+  high: number; low: number; quoteVolume: number
+}
 
 const BASE = 'https://fapi.binance.com'
 export const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w'] as const
@@ -29,9 +32,13 @@ export async function symbolExists(symbol: string): Promise<boolean> {
 
 /** Parse one /fapi/v1/ticker/24hr object. */
 export function parseTicker(j: unknown): Ticker {
-  const t = j as { symbol?: string; lastPrice?: string; priceChangePercent?: string }
+  const t = j as Record<string, unknown>
   if (!t || typeof t.symbol !== 'string') throw new Error('unexpected ticker response')
-  return { symbol: t.symbol, last: +(t.lastPrice ?? NaN), changePct: +(t.priceChangePercent ?? NaN) }
+  const n = (k: string) => +((t[k] as string | undefined) ?? NaN)
+  return {
+    symbol: t.symbol, last: n('lastPrice'), changePct: n('priceChangePercent'),
+    high: n('highPrice'), low: n('lowPrice'), quoteVolume: n('quoteVolume'),
+  }
 }
 
 /** 24h last price and change for one symbol. */

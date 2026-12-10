@@ -13,8 +13,12 @@ describe('sma', () => {
 
 describe('parseTicker', () => {
   it('reads 24h fields', () => {
-    expect(parseTicker({ symbol: 'BTCUSDT', lastPrice: '48176.30', priceChangePercent: '-2.941' }))
-      .toEqual({ symbol: 'BTCUSDT', last: 48176.3, changePct: -2.941 })
+    expect(parseTicker({
+      symbol: 'BTCUSDT', lastPrice: '48176.30', priceChangePercent: '-2.941',
+      highPrice: '49000', lowPrice: '47000.5', quoteVolume: '1200000000',
+    })).toEqual({
+      symbol: 'BTCUSDT', last: 48176.3, changePct: -2.941, high: 49000, low: 47000.5, quoteVolume: 1.2e9,
+    })
     expect(() => parseTicker({ code: -1121 })).toThrow()
   })
 })
