@@ -47,7 +47,9 @@ export function renderPhone(root: HTMLElement, p: PhoneProps): void {
   }
 
   const legal = el('p', DISCLAIMER, 'legal')
-  root.append(h, hint, ul, form, msg, legal)
+  const perf = el('p', '', 'legal')
+  perf.id = 'perf'
+  root.append(h, hint, ul, form, msg, legal, perf)
 }
 
 function el(tag: string, text?: string, cls?: string): HTMLElement {

@@ -100,23 +100,34 @@ async function renderChart() {
   const iv = INTERVALS[interval]
   const pos = `${coin + 1}/${watchlist.length}`
   const label = intervalLabel(iv, navigator.language)
+  const t0 = performance.now()
+  const lap = () => Math.round(performance.now() - t0)
   try {
     const [ks, t] = await Promise.all([
       fetchCandles(symbol, iv, VISIBLE + MA_PERIOD - 1),
       fetchTicker(symbol).catch(() => null),
     ])
+    const tNet = lap()
     if (ks.length < 2) throw new Error('no data')
     if (t) tickers.set(symbol, t)
     const last = ks[ks.length - 1].c
     const day = t ? `24h ${fmtPct(t.changePct)}` : ''
     await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${fmtPrice(last)}  ${day}   ${label}   ${pos}`)
+    const tHeader = lap()
     const chart = drawChart(ks)
+    const pngs = await Promise.all([0, 1, 2, 3].map(i => tilePng(chart, i)))
+    const tEncode = lap()
+    const sends: number[] = []
     for (let i = 0; i < 4; i++) {
+      const s0 = performance.now()
       const r = await bridge.updateImageRawData(new ImageRawDataUpdate({
-        containerID: TILE_ID0 + i, containerName: `t${i}`, imageData: await tilePng(chart, i),
+        containerID: TILE_ID0 + i, containerName: `t${i}`, imageData: pngs[i],
       }))
+      sends.push(Math.round(performance.now() - s0))
       if (r !== ImageRawDataUpdateResult.success) console.warn('tile', i, r)
     }
+    const kb = (pngs.reduce((n, p) => n + p.length, 0) / 1024).toFixed(1)
+    showPerf(`net ${tNet} · header ${tHeader - tNet} · encode ${tEncode - tHeader} · tiles ${sends.join('/')} (${kb}KB) · total ${lap()} ms`)
   } catch (e) {
     console.error('render failed', e)
     await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${label}   ${pos}   (no data - check network)`)
@@ -182,6 +193,13 @@ bridge.onEvenHubEvent(ev => {
 })
 
 // ---- phone page -----------------------------------------------------------
+
+/** Last render's timings, shown on the phone page to diagnose slowness on hardware. */
+function showPerf(text: string) {
+  const el = document.getElementById('perf')
+  if (el) el.textContent = text
+  console.log('perf', text)
+}
 
 async function save(next: string[]) {
   const current = watchlist[coin]
