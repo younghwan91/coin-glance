@@ -1,12 +1,12 @@
 # Store listing
 
-Copy for the Even Hub developer portal. Limits come from `evenhub create --help`: name 1–20 characters, tagline 1–50, description 1–2000. Icon is 24×24 greyscale PNG drawn in 2×2 pixel blocks.
+Copy for the Even Hub developer portal. Limits come from `evenhub create --help`: name 1–20 characters, tagline 1–50, description 1–2000. Icon is a 24×24 PNG drawn in 2×2 pixel blocks; every visible pixel must be opaque #F4F4F4.
 
 ## Assets
 
 | File | Use |
 |---|---|
-| `icon.png` | App icon (white candles on black) |
+| `icon.png` | App icon: 24×24, candles in opaque #F4F4F4 on transparent (the portal rejects anything else) |
 | `icon-foreground.png`, `icon-background.png` | If the portal asks for foreground and background separately |
 | `en/1-4*.png` | Screenshots for the English listing (simulator captures, 576×288) |
 | `ko/1-4*.png` | Screenshots for the Korean listing (same screens, Korean candle names) |
