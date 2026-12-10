@@ -45,12 +45,21 @@ describe('overview', () => {
 
 describe('parseView', () => {
   const list = ['BTCUSDT', 'ETHUSDT']
-  it('restores by symbol', () => {
-    expect(parseView('{"symbol":"ETHUSDT","interval":3}', list, 4)).toEqual({ coin: 1, interval: 3 })
+  const ivs = ['1m', '5m', '15m', '1h', '4h', '1d', '1w'] as const
+  it('restores coin and timeframe by name', () => {
+    expect(parseView('{"symbol":"ETHUSDT","interval":"4h"}', list, ivs)).toEqual({ coin: 1, interval: 4 })
   })
-  it('falls back on stale or broken data', () => {
-    expect(parseView('{"symbol":"XRPUSDT","interval":9}', list, 4)).toEqual({ coin: 0, interval: 1 })
-    expect(parseView(null, list, 4)).toEqual({ coin: 0, interval: 1 })
-    expect(parseView('nope', list, 4)).toEqual({ coin: 0, interval: 1 })
+  it('falls back to the first coin and 1h on stale, legacy or broken data', () => {
+    expect(parseView('{"symbol":"XRPUSDT","interval":"3d"}', list, ivs)).toEqual({ coin: 0, interval: 3 })
+    expect(parseView('{"symbol":"ETHUSDT","interval":1}', list, ivs)).toEqual({ coin: 1, interval: 3 })
+    expect(parseView(null, list, ivs)).toEqual({ coin: 0, interval: 3 })
+    expect(parseView('nope', list, ivs)).toEqual({ coin: 0, interval: 3 })
+  })
+})
+
+describe('intervals', () => {
+  it('every interval has a Korean label', async () => {
+    const { INTERVALS, INTERVAL_LABELS } = await import('../src/binance')
+    for (const iv of INTERVALS) expect(INTERVAL_LABELS[iv]).toMatch(/봉$/)
   })
 })

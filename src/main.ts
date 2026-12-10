@@ -28,7 +28,7 @@ const bridge = await waitForEvenAppBridge()
 const load = (k: string) => bridge.getLocalStorage(k).catch(() => null)
 
 let watchlist = parseWatchlist(await load(STORAGE_KEY))
-const saved = parseView(await load(VIEW_KEY), watchlist, INTERVALS.length)
+const saved = parseView(await load(VIEW_KEY), watchlist, INTERVALS)
 let coin = saved.coin
 let interval = saved.interval
 let mode: 'chart' | 'overview' = 'chart'
@@ -36,7 +36,7 @@ let cursor = 0
 const tickers = new Map<string, Ticker>()
 
 function saveView() {
-  bridge.setLocalStorage(VIEW_KEY, JSON.stringify({ symbol: watchlist[coin], interval })).catch(() => {})
+  bridge.setLocalStorage(VIEW_KEY, JSON.stringify({ symbol: watchlist[coin], interval: INTERVALS[interval] })).catch(() => {})
 }
 
 // ---- pages ----------------------------------------------------------------

@@ -2,7 +2,7 @@ export type Candle = { o: number; h: number; l: number; c: number; v: number }
 export type Ticker = { symbol: string; last: number; changePct: number }
 
 const BASE = 'https://fapi.binance.com'
-export const INTERVALS = ['15m', '1h', '4h', '1d'] as const
+export const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w'] as const
 export type Interval = (typeof INTERVALS)[number]
 
 /** Binance kline rows are [openTime, open, high, low, close, ...] as strings. */
@@ -43,5 +43,5 @@ export async function fetchTicker(symbol: string): Promise<Ticker> {
 
 /** Korean candle names shown on the glasses header. */
 export const INTERVAL_LABELS: Record<Interval, string> = {
-  '15m': '15분봉', '1h': '1시간봉', '4h': '4시간봉', '1d': '일봉',
+  '1m': '1분봉', '5m': '5분봉', '15m': '15분봉', '1h': '1시간봉', '4h': '4시간봉', '1d': '일봉', '1w': '주봉',
 }
