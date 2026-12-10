@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  layout, tileOrigin, snapLevel, quantize, hashBytes, LEVELS,
-  CHART_H, SCREEN_W, TILE_H, TILE_W, TILE_COUNT, HEADER_H, VOL_H, FOOTER_Y,
+  layout, snapLevel, quantize, hashBytes, LEVELS,
+  CHART_H, CHART_W, CHART_X, CHART_Y, INFO_X, SCREEN_W, SCREEN_H, VOL_H,
 } from '../src/chart'
 import { parseKlines } from '../src/binance'
 import { fmtAmount, fmtChange, fmtPrice } from '../src/format'
@@ -21,16 +21,13 @@ describe('layout', () => {
   })
 })
 
-describe('tiles', () => {
-  it('cover the chart area exactly in one row and fit the screen and SDK limits', () => {
-    expect(TILE_W).toBeLessThanOrEqual(288)
-    expect(TILE_H).toBeLessThanOrEqual(144)
-    expect(TILE_W * TILE_COUNT).toBe(SCREEN_W)
-    expect(TILE_H).toBe(CHART_H)
-    expect(TILE_COUNT).toBeLessThanOrEqual(2)
-    expect(HEADER_H + CHART_H).toBeLessThanOrEqual(FOOTER_Y)
-    expect(288 - FOOTER_Y).toBeGreaterThanOrEqual(30)
-    expect([0, 1].map(tileOrigin)).toEqual([{ x: 0, y: 0 }, { x: TILE_W, y: 0 }])
+describe('screen layout', () => {
+  it('is one image within SDK limits plus a text panel beside it', () => {
+    expect(CHART_W).toBeLessThanOrEqual(288)
+    expect(CHART_H).toBeLessThanOrEqual(144)
+    expect(CHART_X + CHART_W).toBeLessThanOrEqual(INFO_X)
+    expect(CHART_Y + CHART_H).toBeLessThanOrEqual(SCREEN_H)
+    expect(SCREEN_W - INFO_X).toBeGreaterThanOrEqual(200)
   })
 })
 
