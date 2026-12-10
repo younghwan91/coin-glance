@@ -1,35 +1,33 @@
 import type { Candle } from './binance'
-import { fmtPrice } from './format'
 
-// Glasses canvas is 576x288. A text header takes the top, then the chart as
-// two side-by-side 288x144 image tiles (one image container is at most
-// 288x144), then a text footer. Every image send holds the image path for at
-// least 100 ms and its bytes go over Bluetooth, so the chart is kept to two
-// tiles; text updates are much cheaper.
+// Glasses canvas is 576x288. The chart is a single 288x144 image container
+// (the SDK maximum) on the left; price and 24h stats are a text container on
+// the right. Every image send holds the image path for at least 100 ms and its
+// bytes go over Bluetooth, so one image per update is the floor; text updates
+// are much cheaper.
 export const SCREEN_W = 576
-export const HEADER_H = 40
+export const SCREEN_H = 288
+export const CHART_W = 288
 export const CHART_H = 144
-export const TILE_W = 288
-export const TILE_H = 144
-export const TILE_COUNT = 2
-export const FOOTER_Y = HEADER_H + CHART_H + 4
+export const CHART_X = 0
+export const CHART_Y = (SCREEN_H - CHART_H) / 2
+export const INFO_X = CHART_W + 8
 const PAD_TOP = 6
 const PAD_BOTTOM = 6
-const LABEL_W = 70
 /** Bottom strip for volume bars; the price plot sits above it. */
 export const VOL_H = 22
-export const VISIBLE = 72
+export const VISIBLE = 48
 export const MA_PERIOD = 20
 
 export type Layout = { hi: number; lo: number; y: (p: number) => number; x: (i: number) => number; bodyW: number }
 
 /** Price-to-pixel mapping for a set of candles. Flat ranges don't divide by zero. */
-export function layout(ks: Candle[], w = SCREEN_W, h = CHART_H - VOL_H): Layout {
+export function layout(ks: Candle[], w = CHART_W, h = CHART_H - VOL_H): Layout {
   let hi = Math.max(...ks.map(k => k.h))
   let lo = Math.min(...ks.map(k => k.l))
   if (hi === lo) { hi += 1; lo -= 1 }
   const plotH = h - PAD_TOP - PAD_BOTTOM
-  const step = (w - LABEL_W) / ks.length
+  const step = w / ks.length
   return {
     hi, lo,
     y: p => PAD_TOP + ((hi - p) / (hi - lo)) * plotH,
@@ -58,11 +56,11 @@ export function sma(values: number[], period: number): (number | null)[] {
  */
 export function drawChart(all: Candle[]): HTMLCanvasElement {
   const cv = document.createElement('canvas')
-  cv.width = SCREEN_W
+  cv.width = CHART_W
   cv.height = CHART_H
   const g = cv.getContext('2d')!
   g.fillStyle = '#000'
-  g.fillRect(0, 0, SCREEN_W, CHART_H)
+  g.fillRect(0, 0, CHART_W, CHART_H)
   if (!all.length) return cv
   const ma = sma(all.map(k => k.c), MA_PERIOD).slice(-VISIBLE)
   const ks = all.slice(-VISIBLE)
@@ -117,26 +115,14 @@ export function drawChart(all: Candle[]): HTMLCanvasElement {
   g.strokeStyle = '#aaa'
   g.beginPath()
   g.moveTo(0, Math.round(L.y(last)) + 0.5)
-  g.lineTo(SCREEN_W - LABEL_W, Math.round(L.y(last)) + 0.5)
+  g.lineTo(CHART_W, Math.round(L.y(last)) + 0.5)
   g.stroke()
   g.setLineDash([])
 
-  // High / mid / low labels on the right.
-  g.fillStyle = '#fff'
-  g.font = '15px sans-serif'
-  for (const p of [L.hi, (L.hi + L.lo) / 2, L.lo]) {
-    const ty = Math.min(CHART_H - VOL_H - 2, Math.max(14, L.y(p) + 5))
-    g.fillText(fmtPrice(p), SCREEN_W - LABEL_W + 6, ty)
-  }
-  const img = g.getImageData(0, 0, SCREEN_W, CHART_H)
+  const img = g.getImageData(0, 0, CHART_W, CHART_H)
   quantize(img.data)
   g.putImageData(img, 0, 0)
   return cv
-}
-
-/** Top-left corner of tile `i` (0..3, row-major) inside the chart canvas. */
-export function tileOrigin(i: number): { x: number; y: number } {
-  return { x: i * TILE_W, y: 0 }
 }
 
 /**
@@ -170,15 +156,10 @@ export function hashBytes(bytes: ArrayLike<number>): string {
   return `${bytes.length}:${(h >>> 0).toString(16)}`
 }
 
-/** Cut tile `i` out of the chart and encode it as PNG bytes for the glasses. */
-export async function tilePng(chart: HTMLCanvasElement, i: number): Promise<number[]> {
-  const t = document.createElement('canvas')
-  t.width = TILE_W
-  t.height = TILE_H
-  const { x, y } = tileOrigin(i)
-  t.getContext('2d')!.drawImage(chart, x, y, TILE_W, TILE_H, 0, 0, TILE_W, TILE_H)
+/** Encode the chart canvas as PNG bytes for the glasses. */
+export async function chartPng(chart: HTMLCanvasElement): Promise<number[]> {
   const blob: Blob = await new Promise((resolve, reject) =>
-    t.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'),
+    chart.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'),
   )
   return Array.from(new Uint8Array(await blob.arrayBuffer()))
 }

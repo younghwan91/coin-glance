@@ -9,10 +9,10 @@ import {
   ImageRawDataUpdateResult,
   OsEventTypeList,
 } from '@evenrealities/even_hub_sdk'
-import { fetchCandles, fetchTicker, symbolExists, INTERVALS, intervalLabel, type Ticker } from './binance'
+import { type Candle, type Interval, fetchCandles, fetchTicker, symbolExists, INTERVALS, intervalLabel, type Ticker } from './binance'
 import {
-  drawChart, tilePng, tileOrigin, hashBytes,
-  SCREEN_W, HEADER_H, TILE_W, TILE_H, TILE_COUNT, FOOTER_Y, VISIBLE, MA_PERIOD,
+  drawChart, chartPng, hashBytes,
+  SCREEN_W, SCREEN_H, CHART_W, CHART_H, CHART_X, CHART_Y, INFO_X, VISIBLE, MA_PERIOD,
 } from './chart'
 import { fmtAmount, fmtPrice } from './format'
 import { fmtPct, overviewText } from './overview'
@@ -22,11 +22,11 @@ import {
 import { VIEW_KEY, parseView } from './view'
 import { renderPhone } from './phone'
 
-const HEADER_ID = 1
-const TILE_ID0 = 10
+const INFO_ID = 1
+const CHART_ID = 10
 const LIST_ID = 2
-const FOOTER_ID = 3
-const TILES = Array.from({ length: TILE_COUNT }, (_, i) => i)
+/** Candles younger than this are reused instead of refetched. */
+const CANDLE_MAX_AGE_MS = 10_000
 const REFRESH_MS = 15_000
 
 const bridge = await waitForEvenAppBridge()
@@ -45,31 +45,23 @@ function saveView() {
 }
 
 // ---- pages ----------------------------------------------------------------
-// Chart page: text header, one row of image tiles, text footer. Image sends are
-// the slow part on hardware (each holds the link ~100 ms plus BLE transfer), so
-// the chart uses as few tiles as fit and the 24h stats go in text.
+// Chart page: the chart as one image on the left, price and 24h stats as
+// text on the right. Image sends are the slow part on hardware (each holds the
+// link ~100 ms plus BLE transfer), so there is exactly one image per update.
 // Overview page: one full-screen text container listing the watchlist.
 
 function chartPage() {
-  const header = new TextContainerProperty({
-    xPosition: 0, yPosition: 0, width: SCREEN_W, height: HEADER_H,
+  const info = new TextContainerProperty({
+    xPosition: INFO_X, yPosition: 0, width: SCREEN_W - INFO_X, height: SCREEN_H,
     borderWidth: 0, paddingLength: 4,
-    containerID: HEADER_ID, containerName: 'hdr',
+    containerID: INFO_ID, containerName: 'info',
     content: 'Coin Glance', isEventCapture: 1,
   })
-  const footer = new TextContainerProperty({
-    xPosition: 0, yPosition: FOOTER_Y, width: SCREEN_W, height: 288 - FOOTER_Y,
-    borderWidth: 0, paddingLength: 4,
-    containerID: FOOTER_ID, containerName: 'ftr', content: '',
+  const chart = new ImageContainerProperty({
+    xPosition: CHART_X, yPosition: CHART_Y, width: CHART_W, height: CHART_H,
+    containerID: CHART_ID, containerName: 'chart',
   })
-  const tiles = TILES.map(i => {
-    const { x, y } = tileOrigin(i)
-    return new ImageContainerProperty({
-      xPosition: x, yPosition: HEADER_H + y, width: TILE_W, height: TILE_H,
-      containerID: TILE_ID0 + i, containerName: `t${i}`,
-    })
-  })
-  return { containerTotalNum: 2 + TILE_COUNT, textObject: [header, footer], imageObject: tiles }
+  return { containerTotalNum: 2, textObject: [info], imageObject: [chart] }
 }
 
 function overviewPage(content: string) {
@@ -84,8 +76,40 @@ function overviewPage(content: string) {
 
 await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(chartPage()))
 
-/** Hash of the PNG last sent to each tile; unchanged tiles are not resent. */
-const lastSent = new Map<number, string>()
+/** Hash of the PNG last sent; an unchanged chart is not resent. */
+let lastSent: string | null = null
+
+/** Recent candles per symbol and interval, so switching back needs no fetch. */
+const candles = new Map<string, { ks: Candle[]; at: number }>()
+async function getCandles(symbol: string, iv: Interval): Promise<Candle[]> {
+  const key = `${symbol}|${iv}`
+  const hit = candles.get(key)
+  if (hit && performance.now() - hit.at < CANDLE_MAX_AGE_MS) return hit.ks
+  const ks = await fetchCandles(symbol, iv, VISIBLE + MA_PERIOD - 1)
+  candles.set(key, { ks, at: performance.now() })
+  return ks
+}
+
+/** 24h ticker, reused while younger than CANDLE_MAX_AGE_MS. */
+const tickerAt = new Map<string, number>()
+async function getTicker(symbol: string): Promise<Ticker | null> {
+  const at = tickerAt.get(symbol)
+  if (at != null && performance.now() - at < CANDLE_MAX_AGE_MS) return tickers.get(symbol) ?? null
+  const t = await fetchTicker(symbol).catch(() => null)
+  if (t) { tickers.set(symbol, t); tickerAt.set(symbol, performance.now()) }
+  return t
+}
+
+/** Warm the cache for what a swipe or tap would show next. */
+function prefetch() {
+  const iv = INTERVALS[interval]
+  const next: [string, Interval][] = [
+    [watchlist[cycle(coin, 1, watchlist.length)], iv],
+    [watchlist[cycle(coin, -1, watchlist.length)], iv],
+    [watchlist[coin], INTERVALS[cycle(interval, 1, INTERVALS.length)]],
+  ]
+  for (const [s, i] of next) { getCandles(s, i).catch(() => {}); getTicker(s) }
+}
 
 function setText(id: number, name: string, content: string) {
   return bridge.textContainerUpgrade(new TextContainerUpgrade({ containerID: id, containerName: name, content }))
@@ -110,67 +134,63 @@ async function render(): Promise<void> {
   }
 }
 
-function headerText(symbol: string, price: number | null, t: Ticker | null, label: string, pos: string) {
-  const day = t ? `24h ${fmtPct(t.changePct)}` : ''
-  return `${baseOf(symbol)}  ${price == null ? '...' : fmtPrice(price)}  ${day}   ${label}   ${pos}`
+function infoText(price: number | null, t: Ticker | null) {
+  const symbol = watchlist[coin]
+  const lines = [
+    `${baseOf(symbol)}   ${coin + 1}/${watchlist.length}`,
+    price == null ? '...' : fmtPrice(price),
+    t ? `24h ${fmtPct(t.changePct)}` : '',
+    intervalLabel(INTERVALS[interval], navigator.language),
+  ]
+  if (t) lines.push('', `H ${fmtPrice(t.high)}`, `L ${fmtPrice(t.low)}`, `Vol ${fmtAmount(t.quoteVolume)}`)
+  return lines.join('\n')
 }
 
-function footerText(t: Ticker | null) {
-  if (!t) return ''
-  return `24h  H ${fmtPrice(t.high)}   L ${fmtPrice(t.low)}   Vol ${fmtAmount(t.quoteVolume)} USDT`
+/** Show the new coin/timeframe at once from cache, before any network or image work. */
+function quickInfo() {
+  const symbol = watchlist[coin]
+  const t = tickers.get(symbol) ?? null
+  const ks = candles.get(`${symbol}|${INTERVALS[interval]}`)?.ks
+  return setText(INFO_ID, 'info', infoText(ks ? ks[ks.length - 1].c : t?.last ?? null, t))
 }
 
 async function renderChart() {
   const symbol = watchlist[coin]
   const iv = INTERVALS[interval]
-  const pos = `${coin + 1}/${watchlist.length}`
-  const label = intervalLabel(iv, navigator.language)
   const t0 = performance.now()
   const lap = () => Math.round(performance.now() - t0)
   try {
-    // Text first, from cache, so a coin/timeframe change shows up at once.
-    const cached = tickers.get(symbol) ?? null
-    const quick = setText(HEADER_ID, 'hdr', headerText(symbol, cached?.last ?? null, cached, label, pos))
-    const [ks, t] = await Promise.all([
-      fetchCandles(symbol, iv, VISIBLE + MA_PERIOD - 1),
-      fetchTicker(symbol).catch(() => null),
-      quick,
-    ])
+    const [ks, t] = await Promise.all([getCandles(symbol, iv), getTicker(symbol)])
     const tNet = lap()
     if (ks.length < 2) throw new Error('no data')
-    if (t) tickers.set(symbol, t)
-    const tk = t ?? cached
-    await Promise.all([
-      setText(HEADER_ID, 'hdr', headerText(symbol, ks[ks.length - 1].c, tk, label, pos)),
-      setText(FOOTER_ID, 'ftr', footerText(tk)),
-    ])
+    // A newer request arrived while fetching: skip this frame, the next render draws it.
+    if (again || symbol !== watchlist[coin] || iv !== INTERVALS[interval]) return
+    await setText(INFO_ID, 'info', infoText(ks[ks.length - 1].c, t ?? tickers.get(symbol) ?? null))
     const tText = lap()
-    const chart = drawChart(ks)
-    const pngs = await Promise.all(TILES.map(i => tilePng(chart, i)))
+    const png = await chartPng(drawChart(ks))
     const tEncode = lap()
-    const sends: string[] = []
-    for (const i of TILES) {
-      const h = hashBytes(pngs[i])
-      if (lastSent.get(i) === h) { sends.push('skip'); continue }
+    const h = hashBytes(png)
+    let send = 'skip'
+    if (h !== lastSent && !again) {
       const s0 = performance.now()
       const r = await bridge.updateImageRawData(new ImageRawDataUpdate({
-        containerID: TILE_ID0 + i, containerName: `t${i}`, imageData: pngs[i],
+        containerID: CHART_ID, containerName: 'chart', imageData: png,
       }))
-      sends.push(String(Math.round(performance.now() - s0)))
-      if (r === ImageRawDataUpdateResult.success) lastSent.set(i, h)
-      else { lastSent.delete(i); console.warn('tile', i, r) }
+      send = String(Math.round(performance.now() - s0))
+      if (r === ImageRawDataUpdateResult.success) lastSent = h
+      else { lastSent = null; console.warn('chart send', r) }
     }
-    const kb = (pngs.reduce((n, p) => n + p.length, 0) / 1024).toFixed(1)
-    showPerf(`net ${tNet} · text ${tText - tNet} · encode ${tEncode - tText} · tiles ${sends.join('/')} (${kb}KB) · total ${lap()} ms`)
+    showPerf(`net ${tNet} · text ${tText - tNet} · encode ${tEncode - tText} · image ${send} (${(png.length / 1024).toFixed(1)}KB) · total ${lap()} ms`)
+    prefetch()
   } catch (e) {
     console.error('render failed', e)
-    await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${label}   ${pos}   (no data - check network)`)
+    await setText(INFO_ID, 'info', `${baseOf(symbol)}\n${intervalLabel(iv, navigator.language)}\n\nno data -\ncheck network`)
   }
 }
 
 async function refreshTickers() {
   const got = await Promise.allSettled(watchlist.map(fetchTicker))
-  got.forEach(r => { if (r.status === 'fulfilled') tickers.set(r.value.symbol, r.value) })
+  got.forEach(r => { if (r.status === 'fulfilled') { tickers.set(r.value.symbol, r.value); tickerAt.set(r.value.symbol, performance.now()) } })
 }
 
 async function renderOverview() {
@@ -194,7 +214,7 @@ async function showChart(index: number) {
   mode = 'chart'
   coin = index
   saveView()
-  lastSent.clear()
+  lastSent = null
   await bridge.rebuildPageContainer(new RebuildPageContainer(chartPage()))
   render()
 }
@@ -218,8 +238,8 @@ bridge.onEvenHubEvent(ev => {
 
   if (mode === 'chart') {
     if (is(OsEventTypeList.LONG_PRESS_EVENT)) { showOverview(); return }
-    if (is(OsEventTypeList.CLICK_EVENT)) { interval = cycle(interval, 1, INTERVALS.length); saveView(); render(); return }
-    if (up || down) { coin = cycle(coin, up ? -1 : 1, watchlist.length); saveView(); render() }
+    if (is(OsEventTypeList.CLICK_EVENT)) { interval = cycle(interval, 1, INTERVALS.length); saveView(); quickInfo(); render(); return }
+    if (up || down) { coin = cycle(coin, up ? -1 : 1, watchlist.length); saveView(); quickInfo(); render() }
     return
   }
   if (is(OsEventTypeList.LONG_PRESS_EVENT)) { showChart(coin); return }
