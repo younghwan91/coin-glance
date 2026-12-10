@@ -20,6 +20,7 @@ import {
   STORAGE_KEY, MAX_WATCHLIST, addSymbol, baseOf, cycle, normalizeSymbol, parseWatchlist, removeSymbol,
 } from './watchlist'
 import { VIEW_KEY, parseView } from './view'
+import { refreshAction, TICK_MS } from './refresh'
 import { renderPhone } from './phone'
 
 const INFO_ID = 1
@@ -27,7 +28,6 @@ const CHART_ID = 10
 const LIST_ID = 2
 /** Candles younger than this are reused instead of refetched. */
 const CANDLE_MAX_AGE_MS = 10_000
-const REFRESH_MS = 15_000
 
 const bridge = await waitForEvenAppBridge()
 const load = (k: string) => bridge.getLocalStorage(k).catch(() => null)
@@ -39,6 +39,10 @@ let interval = saved.interval
 let mode: 'chart' | 'overview' = 'chart'
 let cursor = 0
 const tickers = new Map<string, Ticker>()
+/** Last user input on the glasses or phone; drives prefetch and the idle pause. */
+let lastInput = performance.now()
+let paused = false
+const touch = () => { lastInput = performance.now(); paused = false }
 
 function saveView() {
   bridge.setLocalStorage(VIEW_KEY, JSON.stringify({ symbol: watchlist[coin], interval: INTERVALS[interval] })).catch(() => {})
@@ -134,7 +138,7 @@ async function render(): Promise<void> {
   }
 }
 
-function infoText(price: number | null, t: Ticker | null) {
+function infoText(price: number | null, t: Ticker | null, pausedNote = false) {
   const symbol = watchlist[coin]
   const lines = [
     `${baseOf(symbol)}   ${coin + 1}/${watchlist.length}`,
@@ -143,6 +147,7 @@ function infoText(price: number | null, t: Ticker | null) {
     intervalLabel(INTERVALS[interval], navigator.language),
   ]
   if (t) lines.push('', `H ${fmtPrice(t.high)}`, `L ${fmtPrice(t.low)}`, `Vol ${fmtAmount(t.quoteVolume)}`)
+  if (pausedNote) lines.push('', 'paused - swipe')
   return lines.join('\n')
 }
 
@@ -181,7 +186,8 @@ async function renderChart() {
       else { lastSent = null; console.warn('chart send', r) }
     }
     showPerf(`net ${tNet} · text ${tText - tNet} · encode ${tEncode - tText} · image ${send} (${(png.length / 1024).toFixed(1)}KB) · total ${lap()} ms`)
-    prefetch()
+    // Prefetch only right after the user moved; idle timer redraws don't need it.
+    if (performance.now() - lastInput < 5_000) prefetch()
   } catch (e) {
     console.error('render failed', e)
     await setText(INFO_ID, 'info', `${baseOf(symbol)}\n${intervalLabel(iv, navigator.language)}\n\nno data -\ncheck network`)
@@ -228,6 +234,7 @@ const typeOf = (e?: { eventType?: OsEventTypeList }) =>
   e ? (e.eventType ?? OsEventTypeList.CLICK_EVENT) : null
 
 bridge.onEvenHubEvent(ev => {
+  touch()
   const s = typeOf(ev.sysEvent)
   const t = typeOf(ev.textEvent)
   const is = (x: OsEventTypeList) => s === x || t === x
@@ -257,6 +264,7 @@ function showPerf(text: string) {
 }
 
 async function save(next: string[]) {
+  touch()
   const current = watchlist[coin]
   watchlist = next
   coin = Math.max(0, watchlist.indexOf(current))
@@ -286,4 +294,23 @@ function drawPhone() {
 
 drawPhone()
 await render()
-setInterval(render, REFRESH_MS)
+
+/** Price text only, from the 24h ticker: one small fetch and a cheap text send. */
+async function refreshInfo(pausedNote = false) {
+  if (mode !== 'chart' || rendering) return
+  const symbol = watchlist[coin]
+  const t = await getTicker(symbol)
+  if (mode === 'chart' && symbol === watchlist[coin]) {
+    await setText(INFO_ID, 'info', infoText(t?.last ?? null, t ?? tickers.get(symbol) ?? null, pausedNote))
+  }
+}
+
+let tick = 0
+setInterval(() => {
+  tick++
+  const act = refreshAction(tick, performance.now() - lastInput, paused)
+  if (act === 'none') return
+  if (act === 'pause') { paused = true; if (mode === 'chart') refreshInfo(true); return }
+  if (mode === 'overview' || act === 'full') render()
+  else refreshInfo()
+}, TICK_MS)
