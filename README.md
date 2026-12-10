@@ -6,7 +6,10 @@ Crypto candle charts on Even Realities G2 glasses. Keep a watchlist on your phon
 
 - **Swipe up / down** — previous / next coin
 - **Tap** — timeframe (15m → 1h → 4h → 1d)
+- **Long press** — watchlist overview with 24h change; swipe to pick, tap to open
 - **Double-tap** — exit
+
+Charts show a 20-bar moving average and volume. The app reopens on the coin and timeframe you last looked at.
 
 Charts come from Binance USDT-M futures public candles and refresh every 15 seconds while the app is open. No account, API key or server.
 

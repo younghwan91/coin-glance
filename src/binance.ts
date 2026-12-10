@@ -1,4 +1,5 @@
-export type Candle = { o: number; h: number; l: number; c: number }
+export type Candle = { o: number; h: number; l: number; c: number; v: number }
+export type Ticker = { symbol: string; last: number; changePct: number }
 
 const BASE = 'https://fapi.binance.com'
 export const INTERVALS = ['15m', '1h', '4h', '1d'] as const
@@ -8,8 +9,8 @@ export type Interval = (typeof INTERVALS)[number]
 export function parseKlines(rows: unknown): Candle[] {
   if (!Array.isArray(rows)) throw new Error('unexpected klines response')
   return rows.map(r => {
-    const [, o, h, l, c] = r as string[]
-    return { o: +o, h: +h, l: +l, c: +c }
+    const [, o, h, l, c, v] = r as string[]
+    return { o: +o, h: +h, l: +l, c: +c, v: +v }
   })
 }
 
@@ -24,4 +25,18 @@ export async function fetchCandles(symbol: string, interval: Interval, limit = 7
 export async function symbolExists(symbol: string): Promise<boolean> {
   const res = await fetch(`${BASE}/fapi/v1/ticker/price?symbol=${encodeURIComponent(symbol)}`)
   return res.ok
+}
+
+/** Parse one /fapi/v1/ticker/24hr object. */
+export function parseTicker(j: unknown): Ticker {
+  const t = j as { symbol?: string; lastPrice?: string; priceChangePercent?: string }
+  if (!t || typeof t.symbol !== 'string') throw new Error('unexpected ticker response')
+  return { symbol: t.symbol, last: +(t.lastPrice ?? NaN), changePct: +(t.priceChangePercent ?? NaN) }
+}
+
+/** 24h last price and change for one symbol. */
+export async function fetchTicker(symbol: string): Promise<Ticker> {
+  const res = await fetch(`${BASE}/fapi/v1/ticker/24hr?symbol=${encodeURIComponent(symbol)}`)
+  if (!res.ok) throw new Error(`Binance ${res.status}`)
+  return parseTicker(await res.json())
 }

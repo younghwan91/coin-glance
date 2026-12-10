@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { layout, tileOrigin, CHART_H, SCREEN_W, TILE_H, TILE_W, HEADER_H } from '../src/chart'
+import { layout, tileOrigin, CHART_H, SCREEN_W, TILE_H, TILE_W, HEADER_H, VOL_H } from '../src/chart'
 import { parseKlines } from '../src/binance'
 import { fmtChange, fmtPrice } from '../src/format'
 
-const k = (o: number, h: number, l: number, c: number) => ({ o, h, l, c })
+const k = (o: number, h: number, l: number, c: number) => ({ o, h, l, c, v: 1 })
 
 describe('layout', () => {
   it('maps high to the top and low to the bottom, inside the chart', () => {
     const L = layout([k(10, 12, 9, 11), k(11, 15, 10, 14)])
     expect(L.y(15)).toBeLessThan(L.y(9))
     expect(L.y(15)).toBeGreaterThanOrEqual(0)
-    expect(L.y(9)).toBeLessThanOrEqual(CHART_H)
+    expect(L.y(9)).toBeLessThanOrEqual(CHART_H - VOL_H)
   })
   it('survives a flat range', () => {
     const L = layout([k(5, 5, 5, 5)])
@@ -33,7 +33,7 @@ describe('tiles', () => {
 
 describe('binance + format', () => {
   it('parses kline rows', () => {
-    expect(parseKlines([[0, '1', '2', '0.5', '1.5', '100']])).toEqual([k(1, 2, 0.5, 1.5)])
+    expect(parseKlines([[0, '1', '2', '0.5', '1.5', '100']])).toEqual([{ o: 1, h: 2, l: 0.5, c: 1.5, v: 100 }])
     expect(() => parseKlines({ code: -1121 })).toThrow()
   })
   it('formats prices and changes', () => {

@@ -11,11 +11,15 @@ export const TILE_H = 124
 const PAD_TOP = 6
 const PAD_BOTTOM = 6
 const LABEL_W = 70
+/** Bottom strip for volume bars; the price plot sits above it. */
+export const VOL_H = 34
+export const VISIBLE = 72
+export const MA_PERIOD = 20
 
 export type Layout = { hi: number; lo: number; y: (p: number) => number; x: (i: number) => number; bodyW: number }
 
 /** Price-to-pixel mapping for a set of candles. Flat ranges don't divide by zero. */
-export function layout(ks: Candle[], w = SCREEN_W, h = CHART_H): Layout {
+export function layout(ks: Candle[], w = SCREEN_W, h = CHART_H - VOL_H): Layout {
   let hi = Math.max(...ks.map(k => k.h))
   let lo = Math.min(...ks.map(k => k.l))
   if (hi === lo) { hi += 1; lo -= 1 }
@@ -29,19 +33,43 @@ export function layout(ks: Candle[], w = SCREEN_W, h = CHART_H): Layout {
   }
 }
 
+/** Simple moving average; null until `period` values are available. */
+export function sma(values: number[], period: number): (number | null)[] {
+  const out: (number | null)[] = []
+  let sum = 0
+  values.forEach((v, i) => {
+    sum += v
+    if (i >= period) sum -= values[i - period]
+    out.push(i >= period - 1 ? sum / period : null)
+  })
+  return out
+}
+
 /**
- * Draw candles on a black canvas. The glasses show 16 levels of green, so
- * up candles are solid bright, down candles are a dim outline.
+ * Draw the last VISIBLE candles on a black canvas, with a MA(20) line and
+ * volume bars. Pass extra leading candles so the MA starts at the left edge.
+ * The glasses show 16 levels of green: up candles are solid bright, down
+ * candles a dim outline, MA and volume dimmer still.
  */
-export function drawChart(ks: Candle[]): HTMLCanvasElement {
+export function drawChart(all: Candle[]): HTMLCanvasElement {
   const cv = document.createElement('canvas')
   cv.width = SCREEN_W
   cv.height = CHART_H
   const g = cv.getContext('2d')!
   g.fillStyle = '#000'
   g.fillRect(0, 0, SCREEN_W, CHART_H)
-  if (!ks.length) return cv
+  if (!all.length) return cv
+  const ma = sma(all.map(k => k.c), MA_PERIOD).slice(-VISIBLE)
+  const ks = all.slice(-VISIBLE)
   const L = layout(ks)
+
+  // Volume bars along the bottom strip.
+  const vmax = Math.max(...ks.map(k => k.v)) || 1
+  g.fillStyle = '#121212'
+  ks.forEach((k, i) => {
+    const vh = Math.max(1, Math.round((k.v / vmax) * (VOL_H - 4)))
+    g.fillRect(L.x(i) - Math.floor(L.bodyW / 2), CHART_H - vh, L.bodyW, vh)
+  })
 
   ks.forEach((k, i) => {
     const x = L.x(i)
@@ -64,6 +92,20 @@ export function drawChart(ks: Candle[]): HTMLCanvasElement {
     }
   })
 
+  // MA(20) line.
+  g.strokeStyle = '#2a2a2a'
+  g.lineWidth = 2
+  g.beginPath()
+  let started = false
+  ma.forEach((m, i) => {
+    if (m == null) return
+    const y = Math.min(Math.max(L.y(m), 0), CHART_H - VOL_H)
+    if (started) g.lineTo(L.x(i), y)
+    else { g.moveTo(L.x(i), y); started = true }
+  })
+  g.stroke()
+  g.lineWidth = 1
+
   // Last price as a dashed line across the plot.
   const last = ks[ks.length - 1].c
   g.setLineDash([3, 3])
@@ -78,7 +120,7 @@ export function drawChart(ks: Candle[]): HTMLCanvasElement {
   g.fillStyle = '#fff'
   g.font = '16px sans-serif'
   for (const p of [L.hi, (L.hi + L.lo) / 2, L.lo]) {
-    const ty = Math.min(CHART_H - 4, Math.max(14, L.y(p) + 5))
+    const ty = Math.min(CHART_H - VOL_H - 2, Math.max(14, L.y(p) + 5))
     g.fillText(fmtPrice(p), SCREEN_W - LABEL_W + 6, ty)
   }
   return cv
