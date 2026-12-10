@@ -40,3 +40,8 @@ export async function fetchTicker(symbol: string): Promise<Ticker> {
   if (!res.ok) throw new Error(`Binance ${res.status}`)
   return parseTicker(await res.json())
 }
+
+/** Korean candle names shown on the glasses header. */
+export const INTERVAL_LABELS: Record<Interval, string> = {
+  '15m': '15분봉', '1h': '1시간봉', '4h': '4시간봉', '1d': '일봉',
+}

@@ -5,7 +5,7 @@ Crypto candle charts on Even Realities G2 glasses. Keep a watchlist on your phon
 ![Glasses display](docs/glasses.png)
 
 - **Swipe up / down** — previous / next coin
-- **Tap** — timeframe (15m → 1h → 4h → 1d)
+- **Tap** — timeframe (15분봉 → 1시간봉 → 4시간봉 → 일봉)
 - **Long press** — watchlist overview with 24h change; swipe to pick, tap to open
 - **Double-tap** — exit
 

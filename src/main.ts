@@ -9,7 +9,7 @@ import {
   ImageRawDataUpdateResult,
   OsEventTypeList,
 } from '@evenrealities/even_hub_sdk'
-import { fetchCandles, fetchTicker, symbolExists, INTERVALS, type Ticker } from './binance'
+import { fetchCandles, fetchTicker, symbolExists, INTERVALS, INTERVAL_LABELS, type Ticker } from './binance'
 import { drawChart, tilePng, tileOrigin, SCREEN_W, HEADER_H, TILE_W, TILE_H, VISIBLE, MA_PERIOD } from './chart'
 import { fmtPrice } from './format'
 import { fmtPct, overviewText } from './overview'
@@ -99,6 +99,7 @@ async function renderChart() {
   const symbol = watchlist[coin]
   const iv = INTERVALS[interval]
   const pos = `${coin + 1}/${watchlist.length}`
+  const label = INTERVAL_LABELS[iv]
   try {
     const [ks, t] = await Promise.all([
       fetchCandles(symbol, iv, VISIBLE + MA_PERIOD - 1),
@@ -108,7 +109,7 @@ async function renderChart() {
     if (t) tickers.set(symbol, t)
     const last = ks[ks.length - 1].c
     const day = t ? `24h ${fmtPct(t.changePct)}` : ''
-    await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${fmtPrice(last)}  ${day}   ${iv}   ${pos}`)
+    await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${fmtPrice(last)}  ${day}   ${label}   ${pos}`)
     const chart = drawChart(ks)
     for (let i = 0; i < 4; i++) {
       const r = await bridge.updateImageRawData(new ImageRawDataUpdate({
@@ -118,7 +119,7 @@ async function renderChart() {
     }
   } catch (e) {
     console.error('render failed', e)
-    await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${iv}   ${pos}   (no data - check network)`)
+    await setText(HEADER_ID, 'hdr', `${baseOf(symbol)}  ${label}   ${pos}   (no data - check network)`)
   }
 }
 
