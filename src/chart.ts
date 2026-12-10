@@ -1,18 +1,23 @@
 import type { Candle } from './binance'
 import { fmtPrice } from './format'
 
-// Glasses canvas is 576x288. A text header takes the top; the chart below is
-// split into a 2x2 grid because one image container is at most 288x144.
+// Glasses canvas is 576x288. A text header takes the top, then the chart as
+// two side-by-side 288x144 image tiles (one image container is at most
+// 288x144), then a text footer. Every image send holds the image path for at
+// least 100 ms and its bytes go over Bluetooth, so the chart is kept to two
+// tiles; text updates are much cheaper.
 export const SCREEN_W = 576
 export const HEADER_H = 40
-export const CHART_H = 248
+export const CHART_H = 144
 export const TILE_W = 288
-export const TILE_H = 124
+export const TILE_H = 144
+export const TILE_COUNT = 2
+export const FOOTER_Y = HEADER_H + CHART_H + 4
 const PAD_TOP = 6
 const PAD_BOTTOM = 6
 const LABEL_W = 70
 /** Bottom strip for volume bars; the price plot sits above it. */
-export const VOL_H = 34
+export const VOL_H = 22
 export const VISIBLE = 72
 export const MA_PERIOD = 20
 
@@ -118,17 +123,51 @@ export function drawChart(all: Candle[]): HTMLCanvasElement {
 
   // High / mid / low labels on the right.
   g.fillStyle = '#fff'
-  g.font = '16px sans-serif'
+  g.font = '15px sans-serif'
   for (const p of [L.hi, (L.hi + L.lo) / 2, L.lo]) {
     const ty = Math.min(CHART_H - VOL_H - 2, Math.max(14, L.y(p) + 5))
     g.fillText(fmtPrice(p), SCREEN_W - LABEL_W + 6, ty)
   }
+  const img = g.getImageData(0, 0, SCREEN_W, CHART_H)
+  quantize(img.data)
+  g.putImageData(img, 0, 0)
   return cv
 }
 
 /** Top-left corner of tile `i` (0..3, row-major) inside the chart canvas. */
 export function tileOrigin(i: number): { x: number; y: number } {
-  return { x: (i % 2) * TILE_W, y: Math.floor(i / 2) * TILE_H }
+  return { x: i * TILE_W, y: 0 }
+}
+
+/**
+ * Grey levels the chart is snapped to. Canvas anti-aliasing produces dozens
+ * of greys, which LZ4 (used for image transfer) compresses poorly; a handful
+ * of flat levels shrinks the payload. Dark levels stay very dark because the
+ * glasses lift mid greys a lot.
+ */
+export const LEVELS = [0x00, 0x12, 0x2a, 0x88, 0xff]
+
+/** Nearest allowed grey level. */
+export function snapLevel(v: number): number {
+  let best = LEVELS[0]
+  for (const l of LEVELS) if (Math.abs(l - v) < Math.abs(best - v)) best = l
+  return best
+}
+
+/** Snap every pixel of RGBA data to a grey level, in place. */
+export function quantize(data: Uint8ClampedArray): void {
+  for (let i = 0; i < data.length; i += 4) {
+    const v = snapLevel(Math.max(data[i], data[i + 1], data[i + 2]))
+    data[i] = data[i + 1] = data[i + 2] = v
+    data[i + 3] = 255
+  }
+}
+
+/** Cheap content hash so unchanged tiles are not resent. */
+export function hashBytes(bytes: ArrayLike<number>): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193)
+  return `${bytes.length}:${(h >>> 0).toString(16)}`
 }
 
 /** Cut tile `i` out of the chart and encode it as PNG bytes for the glasses. */
