@@ -41,7 +41,12 @@ export async function fetchTicker(symbol: string): Promise<Ticker> {
   return parseTicker(await res.json())
 }
 
-/** Korean candle names shown on the glasses header. */
+/** Korean candle names, shown when the phone's language is Korean. */
 export const INTERVAL_LABELS: Record<Interval, string> = {
   '1m': '1분봉', '5m': '5분봉', '15m': '15분봉', '1h': '1시간봉', '4h': '4시간봉', '1d': '일봉', '1w': '주봉',
+}
+
+/** Header label for an interval: Korean candle name for `ko*` locales, else the code ("4h"). */
+export function intervalLabel(iv: Interval, lang: string | undefined): string {
+  return lang?.toLowerCase().startsWith('ko') ? INTERVAL_LABELS[iv] : iv
 }

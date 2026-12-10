@@ -1,5 +1,8 @@
 import { baseOf } from './watchlist'
 
+export const DISCLAIMER =
+  'Prices: Binance USDT-M futures public market data, fetched by this phone. Information only, not investment advice.'
+
 export type PhoneProps = {
   list: string[]
   max: number
@@ -12,7 +15,7 @@ export type PhoneProps = {
 export function renderPhone(root: HTMLElement, p: PhoneProps): void {
   root.innerHTML = ''
   const h = el('h1', 'Coin Glance')
-  const hint = el('p', 'Glasses: swipe up/down for coin, tap for timeframe, double-tap to exit.', 'hint')
+  const hint = el('p', 'Glasses: swipe up/down for coin, tap for timeframe, long press for the overview, double-tap to exit.', 'hint')
 
   const ul = el('ul')
   for (const s of p.list) {
@@ -43,7 +46,8 @@ export function renderPhone(root: HTMLElement, p: PhoneProps): void {
     else input.value = ''
   }
 
-  root.append(h, hint, ul, form, msg)
+  const legal = el('p', DISCLAIMER, 'legal')
+  root.append(h, hint, ul, form, msg, legal)
 }
 
 function el(tag: string, text?: string, cls?: string): HTMLElement {

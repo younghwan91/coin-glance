@@ -9,7 +9,7 @@ import {
   ImageRawDataUpdateResult,
   OsEventTypeList,
 } from '@evenrealities/even_hub_sdk'
-import { fetchCandles, fetchTicker, symbolExists, INTERVALS, INTERVAL_LABELS, type Ticker } from './binance'
+import { fetchCandles, fetchTicker, symbolExists, INTERVALS, intervalLabel, type Ticker } from './binance'
 import { drawChart, tilePng, tileOrigin, SCREEN_W, HEADER_H, TILE_W, TILE_H, VISIBLE, MA_PERIOD } from './chart'
 import { fmtPrice } from './format'
 import { fmtPct, overviewText } from './overview'
@@ -99,7 +99,7 @@ async function renderChart() {
   const symbol = watchlist[coin]
   const iv = INTERVALS[interval]
   const pos = `${coin + 1}/${watchlist.length}`
-  const label = INTERVAL_LABELS[iv]
+  const label = intervalLabel(iv, navigator.language)
   try {
     const [ks, t] = await Promise.all([
       fetchCandles(symbol, iv, VISIBLE + MA_PERIOD - 1),

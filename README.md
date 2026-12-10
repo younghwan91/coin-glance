@@ -5,7 +5,7 @@ Crypto candle charts on Even Realities G2 glasses. Keep a watchlist on your phon
 ![Glasses display](docs/glasses.png)
 
 - **Swipe up / down** — previous / next coin
-- **Tap** — timeframe (1분봉 → 5분봉 → 15분봉 → 1시간봉 → 4시간봉 → 일봉 → 주봉)
+- **Tap** — timeframe (1m → 5m → 15m → 1h → 4h → 1d → 1w; Korean candle names on Korean phones)
 - **Long press** — watchlist overview with 24h change; swipe to pick, tap to open
 - **Double-tap** — exit
 
@@ -23,3 +23,7 @@ npx evenhub qr --url http://<your-lan-ip>:5173  # real glasses: scan in the Even
 ```
 
 Package: `npm run pack` → `coin-glance.ehpk`. Tests: `npm run check`.
+
+Store listing copy, icon and screenshots: [docs/store](docs/store/LISTING.md). Privacy: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+Information only, not investment advice. Not affiliated with Binance.

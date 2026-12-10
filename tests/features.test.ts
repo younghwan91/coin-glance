@@ -63,3 +63,21 @@ describe('intervals', () => {
     for (const iv of INTERVALS) expect(INTERVAL_LABELS[iv]).toMatch(/봉$/)
   })
 })
+
+describe('phone page', () => {
+  it('names the data source and says it is not advice', async () => {
+    const { DISCLAIMER } = await import('../src/phone')
+    expect(DISCLAIMER).toMatch(/Binance/)
+    expect(DISCLAIMER).toMatch(/not investment advice/)
+  })
+})
+
+describe('intervalLabel', () => {
+  it('uses Korean names only for Korean phones', async () => {
+    const { intervalLabel } = await import('../src/binance')
+    expect(intervalLabel('1h', 'ko-KR')).toBe('1시간봉')
+    expect(intervalLabel('1d', 'ko')).toBe('일봉')
+    expect(intervalLabel('1h', 'en-US')).toBe('1h')
+    expect(intervalLabel('1w', undefined)).toBe('1w')
+  })
+})
