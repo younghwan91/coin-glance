@@ -15,11 +15,10 @@
 </div>
 
 <p align="center">
-  <img alt="Even Realities G2 안경에 BTC 캔들 차트, MA(20), 거래량, 24시간 시세가 표시된 화면" src="docs/store/ko/1-chart-btc-1h.png" width="49%">
-  <img alt="Even Realities G2 안경에 관심 코인 목록과 가격, 24시간 등락률이 표시된 화면" src="docs/store/ko/4-overview.png" width="49%">
+  <img alt="Even Realities G2 안경에서 BTC 1시간봉, ETH 4시간봉, SOL 일봉 차트와 관심 코인 한눈에 보기를 전환하는 화면" src="docs/demo-ko.gif" width="576">
 </p>
 
-<p align="center"><sub>왼쪽: MA(20), 거래량, 24시간 시세가 함께 나오는 캔들 차트. 오른쪽: 길게 눌러 여는 관심 코인 한눈에 보기.</sub></p>
+<p align="center"><sub>Even Realities G2 안경에서 코인을 넘기고, 시간봉을 바꾸고, 관심 코인을 한눈에 봅니다.</sub></p>
 
 ## Quick start
 
@@ -44,6 +43,13 @@ npx evenhub qr --url http://<your-lan-ip>:5173
 - **7개 시간봉**: `1m`, `5m`, `15m`, `1h`, `4h`, `1d`, `1w`를 지원합니다. 폰 언어가 한국어이면 안경 헤더에 `1분봉`부터 `주봉`까지 한국어로 나옵니다.
 - **폰에서 관리하는 관심 코인**: 기본 `BTC`, `ETH`, `SOL`에 더해 바이낸스 USDT-M 선물 코인을 최대 20개까지 넣고 뺄 수 있습니다. 마지막으로 본 코인과 시간봉도 기억합니다.
 - **배터리를 아끼는 갱신 주기**: 가격 텍스트는 15초마다, 차트 이미지는 60초마다 새로 그립니다. 조작 직후에는 앞뒤 코인과 다음 시간봉을 미리 받아 두고 2분간 입력이 없으면 다시 조작할 때까지 갱신을 멈춥니다.
+
+<p align="center">
+  <img alt="Even Realities G2 안경에 BTC 캔들 차트, MA(20), 거래량, 24시간 시세가 표시된 화면" src="docs/store/ko/1-chart-btc-1h.png" width="49%">
+  <img alt="Even Realities G2 안경에 관심 코인 목록과 가격, 24시간 등락률이 표시된 화면" src="docs/store/ko/4-overview.png" width="49%">
+</p>
+
+<p align="center"><sub>왼쪽: MA(20), 거래량, 24시간 시세가 함께 나오는 캔들 차트. 오른쪽: 길게 눌러 여는 관심 코인 한눈에 보기.</sub></p>
 
 ## 조작 방법
 

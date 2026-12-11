@@ -15,11 +15,10 @@ Keep a watchlist on your phone, flip through charts in your field of view — pu
 </div>
 
 <p align="center">
-  <img alt="Coin Glance chart view on Even Realities G2 glasses showing BTC candles, MA(20), volume, and 24h stats" src="docs/glasses.png" width="49%">
-  <img alt="Coin Glance watchlist overview on Even Realities G2 glasses showing coins, prices, and 24h change" src="docs/store/en/4-overview.png" width="49%">
+  <img alt="Coin Glance cycling through BTC 1h, ETH 4h, SOL 1d candle charts and watchlist overview on Even Realities G2 glasses" src="docs/demo.gif" width="576">
 </p>
 
-<p align="center"><sub>Left: candle chart with MA(20), volume, and 24h summary. Right: watchlist overview opened with a long press.</sub></p>
+<p align="center"><sub>Flip through coins, switch timeframes, and open the watchlist overview on Even Realities G2 glasses.</sub></p>
 
 ## Quick start
 
@@ -44,6 +43,13 @@ npx evenhub qr --url http://<your-lan-ip>:5173
 - **Seven timeframes**: cycles through `1m`, `5m`, `15m`, `1h`, `4h`, `1d`, and `1w` — automatically labeled in Korean (`1분봉`–`주봉`) when your phone uses a Korean locale.
 - **Phone watchlist editor**: starts with `BTC`, `ETH`, and `SOL`; add or remove up to 20 Binance USDT-M futures coins on your phone and reopen on the coin and timeframe you last viewed.
 - **Battery-aware refresh**: refreshes price text every 15 seconds, redraws the chart image every 60 seconds, preloads adjacent coins and the next timeframe after input, and pauses after 2 minutes of inactivity until you interact again.
+
+<p align="center">
+  <img alt="Coin Glance chart view on Even Realities G2 glasses showing BTC candles, MA(20), volume, and 24h stats" src="docs/glasses.png" width="49%">
+  <img alt="Coin Glance watchlist overview on Even Realities G2 glasses showing coins, prices, and 24h change" src="docs/store/en/4-overview.png" width="49%">
+</p>
+
+<p align="center"><sub>Left: candle chart with MA(20), volume, and 24h summary. Right: watchlist overview opened with a long press.</sub></p>
 
 ## Controls
 
