@@ -31,3 +31,9 @@ Both `main` and `develop` are protected by rulesets: PR only, CI `check` must pa
 - Glasses assets and screenshots are greyscale; the device lifts mid greys a lot, so dim chart elements use very dark greys (`#121212`, `#2a2a2a`).
 - The only network origin is `https://fapi.binance.com`; adding another needs `app.json` whitelist, `docs/PRIVACY.md` and `docs/store/LISTING.md` updates.
 - Keep the "not investment advice" disclaimer on the phone page (Even Hub bars financial-advice apps). Binance's terms restrict paid or ad-supported use of its market data without written consent — don't add payments or ads on top of Binance data.
+
+## Branches (git flow)
+
+- Work PRs (`feat/`, `fix/`, `docs/`, `chore/`) target `develop` and squash-merge.
+- `main` takes only `release/x.y.z` (merge commit, then tag `vx.y.z`) and `hotfix/` (then merge `main` back into `develop`).
+- Both branches are protected by rulesets ("main via PR", "develop via PR"), with strict status checks; direct pushes are rejected.
